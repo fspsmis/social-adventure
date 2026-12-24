@@ -3,52 +3,144 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>社會冒險王 3D｜教師學習數據後台</title>
+  <title>社會冒險王 3D • 教師數據儀表板</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Chart.js 繪製互動式圓餅圖與長條圖 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Noto Sans TC', sans-serif; background: #f1f5f9; }
+    .card { background: #ffffff; border-radius: 18px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06); }
+  </style>
 </head>
-<body class="bg-slate-100 min-h-screen p-4 sm:p-6 font-sans">
-  <div class="max-w-7xl mx-auto space-y-4">
-    <div class="bg-white rounded-2xl shadow p-4 sm:p-6 flex flex-wrap justify-between items-center gap-3">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-black text-slate-900">📊 社會冒險王 3D｜學生學習數據後台</h1>
-        <p class="text-xs sm:text-sm text-slate-500 mt-1">即時檢視各單元（3-1～4-3）答對/答錯題數、登入次數與通關徽章</p>
+<body class="text-slate-800 min-h-screen">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl">📊</span>
+        <div>
+          <h1 class="font-black text-base sm:text-lg tracking-wide">社會冒險王 3D • 教師數據儀表板</h1>
+          <p class="text-[11px] text-slate-300">康軒六上第三、四單元學習成效與登入統計</p>
+        </div>
       </div>
-      <div class="flex gap-2">
-        <button id="btn-login" onclick="adminLogin()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-sm">🔐 教師帳號登入</button>
-        <button id="btn-refresh" onclick="loadAllStudents()" class="hidden px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-sm">🔄 重新整理</button>
-        <button id="btn-export" onclick="exportCSV()" class="hidden px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-sm">📥 匯出 CSV (Excel)</button>
+      <div class="flex items-center gap-2">
+        <button onclick="loadDashboardData()" class="px-3.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-black transition">
+          🔄 重新整理數據
+        </button>
+        <button onclick="exportToCSV()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-black transition">
+          📥 匯出 CSV 報表
+        </button>
+        <button id="btn-logout" onclick="adminSignOut()" class="hidden px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-black transition">
+          登出
+        </button>
       </div>
     </div>
+  </header>
 
-    <div id="status-msg" class="text-sm font-bold text-slate-600 px-2">請先點擊右上角「教師帳號登入」。</div>
-
-    <div class="bg-white rounded-2xl shadow overflow-x-auto">
-      <table class="w-full text-xs sm:text-sm text-left border-collapse">
-        <thead class="bg-slate-800 text-white">
-          <tr>
-            <th class="p-3 whitespace-nowrap">姓名</th>
-            <th class="p-3 whitespace-nowrap">信箱</th>
-            <th class="p-3 text-center whitespace-nowrap">登入次數</th>
-            <th class="p-3 text-center whitespace-nowrap">3-1 (對/錯)</th>
-            <th class="p-3 text-center whitespace-nowrap">3-2 (對/錯)</th>
-            <th class="p-3 text-center whitespace-nowrap">4-1 (對/錯)</th>
-            <th class="p-3 text-center whitespace-nowrap">4-2 (對/錯)</th>
-            <th class="p-3 text-center whitespace-nowrap">4-3 (對/錯)</th>
-            <th class="p-3 text-center whitespace-nowrap">總正確率</th>
-            <th class="p-3 text-center whitespace-nowrap">徽章數</th>
-            <th class="p-3 whitespace-nowrap">最後登入</th>
-          </tr>
-        </thead>
-        <tbody id="table-body" class="divide-y divide-slate-200"></tbody>
-      </table>
-    </div>
+  <!-- 登入提示畫面 -->
+  <div id="auth-gate" class="max-w-md mx-auto mt-20 p-6 card text-center space-y-4">
+    <div class="text-4xl">🔐</div>
+    <h2 class="text-xl font-black text-slate-900">請登入教師 Google 帳號</h2>
+    <p class="text-xs text-slate-500 leading-relaxed">
+      需登入與遊戲相同的 Firebase 授權帳號，才能讀取 Firestore 雲端的學生學習數據與登入統計。
+    </p>
+    <div id="auth-error" class="hidden p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold"></div>
+    <button onclick="adminSignIn()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm shadow">
+      使用 Google 帳號登入後台
+    </button>
   </div>
 
+  <!-- 主儀表板內容 -->
+  <main id="dashboard-content" class="hidden max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- 1. 四大核心統計卡片 -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card p-5 border-l-4 border-indigo-500">
+        <div class="text-xs font-bold text-slate-500">👥 總使用學生數</div>
+        <div id="kpi-students" class="text-3xl font-black text-slate-900 mt-1">0</div>
+        <div class="text-[11px] text-slate-400 mt-1">已建立雲端紀錄的帳號</div>
+      </div>
+      <div class="card p-5 border-l-4 border-amber-500">
+        <div class="text-xs font-bold text-slate-500">🔑 全校總登入次數</div>
+        <div id="kpi-logins" class="text-3xl font-black text-amber-600 mt-1">0</div>
+        <div id="kpi-avg-logins" class="text-[11px] text-slate-400 mt-1">平均每人 0 次</div>
+      </div>
+      <div class="card p-5 border-l-4 border-sky-500">
+        <div class="text-xs font-bold text-slate-500">📝 總答題數</div>
+        <div id="kpi-questions" class="text-3xl font-black text-sky-600 mt-1">0</div>
+        <div id="kpi-q-breakdown" class="text-[11px] text-slate-400 mt-1">答對 0 / 答錯 0</div>
+      </div>
+      <div class="card p-5 border-l-4 border-emerald-500">
+        <div class="text-xs font-bold text-slate-500">🎯 整體平均正確率</div>
+        <div id="kpi-accuracy" class="text-3xl font-black text-emerald-600 mt-1">0%</div>
+        <div class="text-[11px] text-slate-400 mt-1">所有單元加權計算</div>
+      </div>
+    </div>
+
+    <!-- 2. 視覺化圖表區 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- 圓餅圖：總答對 vs 答錯 -->
+      <div class="card p-5 lg:col-span-4 flex flex-col">
+        <h3 class="font-black text-sm text-slate-800 mb-3">🥧 全體答題正確率圓餅圖</h3>
+        <div class="relative flex-1 min-h-[240px] flex items-center justify-center">
+          <canvas id="chart-accuracy-pie"></canvas>
+        </div>
+      </div>
+
+      <!-- 長條圖：各單元 (3-1 ~ 4-3) 答對 vs 答錯 -->
+      <div class="card p-5 lg:col-span-8 flex flex-col">
+        <h3 class="font-black text-sm text-slate-800 mb-3">📊 各單元答題表現（3-1 ~ 4-3）</h3>
+        <div class="relative flex-1 min-h-[240px]">
+          <canvas id="chart-unit-bar"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- 橫向長條圖：登入次數排行榜 -->
+    <div class="card p-5">
+      <h3 class="font-black text-sm text-slate-800 mb-3">🏆 學生登入次數排行榜（Top 10）</h3>
+      <div class="relative h-[260px]">
+        <canvas id="chart-login-top"></canvas>
+      </div>
+    </div>
+
+    <!-- 3. 學生詳細明細表 -->
+    <div class="card p-5">
+      <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+        <h3 class="font-black text-sm text-slate-800">📋 學生學習數據明細</h3>
+        <input id="search-input" type="text" oninput="renderTable()" placeholder="🔍 搜尋姓名或 Email..."
+          class="px-3.5 py-2 text-xs font-bold border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 w-full sm:w-64" />
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-100 text-slate-600 font-black border-b border-slate-200">
+              <th class="p-3 cursor-pointer hover:text-indigo-600" onclick="sortBy('displayName')">學生姓名 ↕</th>
+              <th class="p-3">帳號</th>
+              <th class="p-3 text-center cursor-pointer hover:text-indigo-600" onclick="sortBy('loginCount')">登入次數 ↕</th>
+              <th class="p-3 text-center cursor-pointer hover:text-indigo-600" onclick="sortBy('correct')">答對 ↕</th>
+              <th class="p-3 text-center cursor-pointer hover:text-indigo-600" onclick="sortBy('wrong')">答錯 ↕</th>
+              <th class="p-3 text-center cursor-pointer hover:text-indigo-600" onclick="sortBy('accuracy')">正確率 ↕</th>
+              <th class="p-3 text-center">收服數</th>
+              <th class="p-3 text-center">徽章</th>
+              <th class="p-3">最後上線</th>
+            </tr>
+          </thead>
+          <tbody id="student-table-body" class="divide-y divide-slate-100 font-bold"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
   <script>
-    const ADMIN_EMAIL = 'shuin0407@fsps.tyc.edu.tw';
+    // Firebase 設定（與遊戲 index.html 相同）
     const firebaseConfig = {
       apiKey: "AIzaSyD0lvMzasGaDw4aCwtS3xgryZPY8OXIk18",
       authDomain: "fsps-social-adventure.firebaseapp.com",
@@ -61,92 +153,218 @@
     firebase.initializeApp(firebaseConfig);
     const auth = firebase.auth();
     const db = firebase.firestore();
-    let cachedRows = [];
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
 
-    function adminLogin() {
-      const provider = new firebase.auth.GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      auth.signInWithPopup(provider).catch(err => alert('登入失敗：' + err.message));
+    let allStudents = [];
+    let currentSort = { field: 'loginCount', desc: true };
+    let pieChart = null, unitChart = null, loginChart = null;
+
+    function adminSignIn() {
+      auth.signInWithPopup(provider).catch(err => {
+        const box = document.getElementById('auth-error');
+        box.textContent = `登入失敗：${err.message}`;
+        box.classList.remove('hidden');
+      });
+    }
+
+    function adminSignOut() {
+      auth.signOut().then(() => location.reload());
     }
 
     auth.onAuthStateChanged(user => {
-      if (!user) return;
-      if ((user.email || '').toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-        document.getElementById('status-msg').textContent = `❌ 權限不足（${user.email} 不是教師管理帳號）。`;
-        return;
+      if (user) {
+        document.getElementById('auth-gate').classList.add('hidden');
+        document.getElementById('dashboard-content').classList.remove('hidden');
+        document.getElementById('btn-logout').classList.remove('hidden');
+        loadDashboardData();
+      } else {
+        document.getElementById('auth-gate').classList.remove('hidden');
+        document.getElementById('dashboard-content').classList.add('hidden');
+        document.getElementById('btn-logout').classList.add('hidden');
       }
-      document.getElementById('btn-login').classList.add('hidden');
-      document.getElementById('btn-refresh').classList.remove('hidden');
-      document.getElementById('btn-export').classList.remove('hidden');
-      loadAllStudents();
     });
 
-    async function loadAllStudents() {
-      document.getElementById('status-msg').textContent = '⏳ 正在讀取全班學習數據...';
-      const snap = await db.collection('users').get();
-      const tbody = document.getElementById('table-body');
-      tbody.innerHTML = '';
-      cachedRows = [];
+    async function loadDashboardData() {
+      try {
+        const snap = await db.collection('users').get();
+        allStudents = [];
+        snap.forEach(doc => {
+          const d = doc.data() || {};
+          const stats = d.learningStats || {};
+          const correct = stats.correctCount || 0;
+          const wrong = stats.wrongCount || 0;
+          const totalQ = correct + wrong;
+          const accuracy = totalQ > 0 ? Math.round((correct / totalQ) * 100) : 0;
+          const clearedCount = Object.keys(stats.clearedTowns || {}).length;
+          const lastTs = d.lastActiveAt || d.lastLoginAt || d.updatedAt;
+          const lastTimeStr = lastTs && lastTs.toDate
+            ? lastTs.toDate().toLocaleString('zh-TW', { hour12: false })
+            : '—';
 
-      snap.forEach(doc => {
-        const d = doc.data() || {};
-        const ls = d.learningStats || {};
-        const bt = ls.byTown || {};
-        const t = k => {
-          const c = (bt[k] && bt[k].correct) || 0;
-          const w = (bt[k] && bt[k].wrong) || 0;
-          return `${c} / ${w}`;
-        };
-        const totalC = ls.correctCount || 0;
-        const totalW = ls.wrongCount || 0;
-        const total = totalC + totalW;
-        const acc = total > 0 ? Math.round((totalC / total) * 100) + '%' : '-';
-        const badges = Object.keys(ls.clearedTowns || {}).length;
-        const lastLogin = d.lastLoginAt && d.lastLoginAt.toDate
-          ? d.lastLoginAt.toDate().toLocaleString('zh-TW')
-          : '-';
+          allStudents.push({
+            uid: doc.id,
+            displayName: d.displayName || (d.email ? d.email.split('@')[0] : '未命名'),
+            email: d.email || '—',
+            loginCount: d.loginCount || 0,
+            correct,
+            wrong,
+            totalQ,
+            accuracy,
+            caughtCount: stats.caughtCount || 0,
+            badges: clearedCount,
+            byTown: stats.byTown || {},
+            lastTimeStr
+          });
+        });
 
-        const row = {
-          name: d.displayName || '未命名',
-          email: d.email || '-',
-          loginCount: d.loginCount || 0,
-          t1: t('town1'), t2: t('town2'), t3: t('town3'), t4: t('town4'), t5: t('town5'),
-          acc, badges: `${badges}/5`, lastLogin
-        };
-        cachedRows.push(row);
-
-        const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-50';
-        tr.innerHTML = `
-          <td class="p-3 font-bold text-slate-900 whitespace-nowrap">${row.name}</td>
-          <td class="p-3 text-slate-500 whitespace-nowrap">${row.email}</td>
-          <td class="p-3 text-center font-bold text-indigo-700">${row.loginCount}</td>
-          <td class="p-3 text-center">${row.t1}</td>
-          <td class="p-3 text-center">${row.t2}</td>
-          <td class="p-3 text-center">${row.t3}</td>
-          <td class="p-3 text-center">${row.t4}</td>
-          <td class="p-3 text-center">${row.t5}</td>
-          <td class="p-3 text-center font-black text-emerald-700">${row.acc}</td>
-          <td class="p-3 text-center font-bold text-amber-600">${row.badges}</td>
-          <td class="p-3 text-xs text-slate-500 whitespace-nowrap">${row.lastLogin}</td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      document.getElementById('status-msg').textContent = `✅ 共讀取到 ${cachedRows.length} 位學生的學習數據。`;
+        renderKPIs();
+        renderCharts();
+        renderTable();
+      } catch (err) {
+        alert(`讀取 Firestore 失敗：${err.message}\n請確認 Firestore 安全性規則允許你目前的帳號讀取 users 集合。`);
+      }
     }
 
-    function exportCSV() {
-      const header = ['姓名', '信箱', '登入次數', '3-1(對/錯)', '3-2(對/錯)', '4-1(對/錯)', '4-2(對/錯)', '4-3(對/錯)', '總正確率', '徽章數', '最後登入'];
-      const lines = [header.join(',')];
-      cachedRows.forEach(r => {
-        lines.push([r.name, r.email, r.loginCount, r.t1, r.t2, r.t3, r.t4, r.t5, r.acc, r.badges, `"${r.lastLogin}"`].join(','));
+    function renderKPIs() {
+      const totalStudents = allStudents.length;
+      const totalLogins = allStudents.reduce((s, u) => s + u.loginCount, 0);
+      const totalCorrect = allStudents.reduce((s, u) => s + u.correct, 0);
+      const totalWrong = allStudents.reduce((s, u) => s + u.wrong, 0);
+      const totalQ = totalCorrect + totalWrong;
+      const avgAcc = totalQ > 0 ? Math.round((totalCorrect / totalQ) * 100) : 0;
+      const avgLogins = totalStudents > 0 ? (totalLogins / totalStudents).toFixed(1) : 0;
+
+      document.getElementById('kpi-students').textContent = totalStudents;
+      document.getElementById('kpi-logins').textContent = totalLogins;
+      document.getElementById('kpi-avg-logins').textContent = `平均每人 ${avgLogins} 次`;
+      document.getElementById('kpi-questions').textContent = totalQ;
+      document.getElementById('kpi-q-breakdown').textContent = `答對 ${totalCorrect} / 答錯 ${totalWrong}`;
+      document.getElementById('kpi-accuracy').textContent = `${avgAcc}%`;
+    }
+
+    function renderCharts() {
+      const totalCorrect = allStudents.reduce((s, u) => s + u.correct, 0);
+      const totalWrong = allStudents.reduce((s, u) => s + u.wrong, 0);
+
+      // 1. 圓餅圖：總答對 vs 答錯
+      if (pieChart) pieChart.destroy();
+      pieChart = new Chart(document.getElementById('chart-accuracy-pie'), {
+        type: 'doughnut',
+        data: {
+          labels: ['答對題數', '答錯題數'],
+          datasets: [{
+            data: [totalCorrect, totalWrong],
+            backgroundColor: ['#10b981', '#f43f5e'],
+            borderWidth: 0,
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { position: 'bottom', labels: { font: { family: 'Noto Sans TC', weight: 'bold' } } }
+          }
+        }
       });
-      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+
+      // 2. 長條圖：各單元 (3-1 ~ 4-3) 答對與答錯
+      const unitKeys = ['town1', 'town2', 'town3', 'town4', 'town5'];
+      const unitLabels = ['3-1 文具經濟鎮', '3-2 晶圓科技市', '4-1 工業都會城', '4-2 捷運生活圈', '4-3 永續生態村'];
+      const unitCorrect = unitKeys.map(k => allStudents.reduce((s, u) => s + ((u.byTown[k] && u.byTown[k].correct) || 0), 0));
+      const unitWrong = unitKeys.map(k => allStudents.reduce((s, u) => s + ((u.byTown[k] && u.byTown[k].wrong) || 0), 0));
+
+      if (unitChart) unitChart.destroy();
+      unitChart = new Chart(document.getElementById('chart-unit-bar'), {
+        type: 'bar',
+        data: {
+          labels: unitLabels,
+          datasets: [
+            { label: '答對題數', data: unitCorrect, backgroundColor: '#10b981', borderRadius: 6 },
+            { label: '答錯題數', data: unitWrong, backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true }
+          },
+          plugins: {
+            legend: { position: 'top', labels: { font: { family: 'Noto Sans TC', weight: 'bold' } } }
+          }
+        }
+      });
+
+      // 3. 橫向長條圖：登入次數 Top 10
+      const top10 = [...allStudents].sort((a, b) => b.loginCount - a.loginCount).slice(0, 10);
+      if (loginChart) loginChart.destroy();
+      loginChart = new Chart(document.getElementById('chart-login-top'), {
+        type: 'bar',
+        data: {
+          labels: top10.map(u => u.displayName),
+          datasets: [{
+            label: '總登入次數',
+            data: top10.map(u => u.loginCount),
+            backgroundColor: '#f59e0b',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { x: { beginAtZero: true } },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function sortBy(field) {
+      if (currentSort.field === field) currentSort.desc = !currentSort.desc;
+      else currentSort = { field, desc: true };
+      renderTable();
+    }
+
+    function renderTable() {
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const filtered = allStudents
+        .filter(u => u.displayName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+        .sort((a, b) => {
+          const valA = a[currentSort.field];
+          const valB = b[currentSort.field];
+          if (typeof valA === 'string') return currentSort.desc ? valB.localeCompare(valA) : valA.localeCompare(valB);
+          return currentSort.desc ? valB - valA : valA - valB;
+        });
+
+      const tbody = document.getElementById('student-table-body');
+      tbody.innerHTML = filtered.map(u => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="p-3 text-slate-900 font-black">${u.displayName}</td>
+          <td class="p-3 text-slate-500">${u.email}</td>
+          <td class="p-3 text-center"><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${u.loginCount}</span></td>
+          <td class="p-3 text-center text-emerald-600">${u.correct}</td>
+          <td class="p-3 text-center text-rose-600">${u.wrong}</td>
+          <td class="p-3 text-center"><span class="px-2 py-0.5 rounded-full ${u.accuracy >= 80 ? 'bg-emerald-100 text-emerald-800' : u.accuracy >= 60 ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'}">${u.accuracy}%</span></td>
+          <td class="p-3 text-center text-indigo-700">${u.caughtCount}</td>
+          <td class="p-3 text-center">${u.badges}/5</td>
+          <td class="p-3 text-slate-500 text-[11px]">${u.lastTimeStr}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="9" class="p-6 text-center text-slate-400">查無符合條件的學生資料</td></tr>`;
+    }
+
+    function exportToCSV() {
+      const headers = ['學生姓名', 'Email', '登入次數', '答對題數', '答錯題數', '正確率(%)', '收服數', '徽章數', '最後上線時間'];
+      const rows = allStudents.map(u => [u.displayName, u.email, u.loginCount, u.correct, u.wrong, u.accuracy, u.caughtCount, u.badges, u.lastTimeStr]);
+      const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `社會冒險王_學生學習數據.csv`;
+      a.download = `社會冒險王_學習數據報表_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
