@@ -5884,6 +5884,36 @@ if (rivalCooldown > 0) rivalCooldown -= dt;
           });
           list.appendChild(card);
         });
+// --- 電腦保管箱 (PC Box) 顯示與交換 ---
+        if (!gameState.pcBox) gameState.pcBox = [];
+        const pcSection = document.createElement('div');
+        pcSection.className = 'mt-4 pt-3 border-t-2 border-slate-200';
+        if (gameState.pcBox.length === 0) {
+          pcSection.innerHTML = `<div class="text-xs font-bold text-slate-400 text-center py-2">📦 電腦保管箱（目前是空的 • 收服超過 6 隻會自動傳送到這裡）</div>`;
+        } else {
+          pcSection.innerHTML = `<div class="text-xs font-black text-indigo-900 mb-2">📦 電腦保管箱（共 ${gameState.pcBox.length} 隻 • 點擊可與隊伍第 6 隻交換）：</div>`;
+          const pcList = document.createElement('div');
+          pcList.className = 'space-y-1.5';
+          gameState.pcBox.forEach((pcMon, pcIdx) => {
+            const pcCard = document.createElement('div');
+            pcCard.className = 'p-2 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center gap-2';
+            const btnLabel = gameState.party.length < 6 ? '➕ 領出入隊' : '⇄ 與第6隻交換';
+            pcCard.innerHTML = `
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xl shrink-0">${pcMon.emoji}</span>
+                <div class="min-w-0">
+                  <div class="font-black text-xs text-slate-900 truncate">${pcMon.name} Lv.${pcMon.level} <span class="px-1.5 py-0.5 rounded-full text-[9px] ${TYPE_BADGE_STYLE[pcMon.type]}">${pcMon.type}</span></div>
+                  <div class="text-[10px] font-bold text-slate-500">HP: ${pcMon.hp}/${pcMon.maxHp} | 攻 ${pcMon.atk} 防 ${pcMon.def}</div>
+                </div>
+              </div>
+              <button type="button" onclick="swapFromPcBox(${pcIdx})" class="modern-btn shrink-0 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px]">
+                ${btnLabel}
+              </button>
+            `;
+            pcList.appendChild(pcCard);
+          });
+          pcSection.appendChild(pcList);
+        }
        // --- 電腦保管箱 (PC Box) 自由存入 / 領出 / 指定位置交換 ---
         if (!gameState.pcBox) gameState.pcBox = [];
         const pcSection = document.createElement('div');
