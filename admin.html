@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>社會冒險王 3D｜教師學習數據後台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 sm:p-6 font-sans">
+  <div class="max-w-7xl mx-auto space-y-4">
+    <div class="bg-white rounded-2xl shadow p-4 sm:p-6 flex flex-wrap justify-between items-center gap-3">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-black text-slate-900">📊 社會冒險王 3D｜學生學習數據後台</h1>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">即時檢視各單元（3-1～4-3）答對/答錯題數、登入次數與通關徽章</p>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-login" onclick="adminLogin()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-sm">🔐 教師帳號登入</button>
+        <button id="btn-refresh" onclick="loadAllStudents()" class="hidden px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-sm">🔄 重新整理</button>
+        <button id="btn-export" onclick="exportCSV()" class="hidden px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-sm">📥 匯出 CSV (Excel)</button>
+      </div>
+    </div>
+
+    <div id="status-msg" class="text-sm font-bold text-slate-600 px-2">請先點擊右上角「教師帳號登入」。</div>
+
+    <div class="bg-white rounded-2xl shadow overflow-x-auto">
+      <table class="w-full text-xs sm:text-sm text-left border-collapse">
+        <thead class="bg-slate-800 text-white">
+          <tr>
+            <th class="p-3 whitespace-nowrap">姓名</th>
+            <th class="p-3 whitespace-nowrap">信箱</th>
+            <th class="p-3 text-center whitespace-nowrap">登入次數</th>
+            <th class="p-3 text-center whitespace-nowrap">3-1 (對/錯)</th>
+            <th class="p-3 text-center whitespace-nowrap">3-2 (對/錯)</th>
+            <th class="p-3 text-center whitespace-nowrap">4-1 (對/錯)</th>
+            <th class="p-3 text-center whitespace-nowrap">4-2 (對/錯)</th>
+            <th class="p-3 text-center whitespace-nowrap">4-3 (對/錯)</th>
+            <th class="p-3 text-center whitespace-nowrap">總正確率</th>
+            <th class="p-3 text-center whitespace-nowrap">徽章數</th>
+            <th class="p-3 whitespace-nowrap">最後登入</th>
+          </tr>
+        </thead>
+        <tbody id="table-body" class="divide-y divide-slate-200"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_EMAIL = 'shuin0407@fsps.tyc.edu.tw';
+    const firebaseConfig = {
+      apiKey: "AIzaSyD0lvMzasGaDw4aCwtS3xgryZPY8OXIk18",
+      authDomain: "fsps-social-adventure.firebaseapp.com",
+      projectId: "fsps-social-adventure",
+      storageBucket: "fsps-social-adventure.firebasestorage.app",
+      messagingSenderId: "1080290050933",
+      appId: "1:1080290050933:web:9271cf84b8f852c22b093c"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    let cachedRows = [];
+
+    function adminLogin() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      auth.signInWithPopup(provider).catch(err => alert('登入失敗：' + err.message));
+    }
+
+    auth.onAuthStateChanged(user => {
+      if (!user) return;
+      if ((user.email || '').toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        document.getElementById('status-msg').textContent = `❌ 權限不足（${user.email} 不是教師管理帳號）。`;
+        return;
+      }
+      document.getElementById('btn-login').classList.add('hidden');
+      document.getElementById('btn-refresh').classList.remove('hidden');
+      document.getElementById('btn-export').classList.remove('hidden');
+      loadAllStudents();
+    });
+
+    async function loadAllStudents() {
+      document.getElementById('status-msg').textContent = '⏳ 正在讀取全班學習數據...';
+      const snap = await db.collection('users').get();
+      const tbody = document.getElementById('table-body');
+      tbody.innerHTML = '';
+      cachedRows = [];
+
+      snap.forEach(doc => {
+        const d = doc.data() || {};
+        const ls = d.learningStats || {};
+        const bt = ls.byTown || {};
+        const t = k => {
+          const c = (bt[k] && bt[k].correct) || 0;
+          const w = (bt[k] && bt[k].wrong) || 0;
+          return `${c} / ${w}`;
+        };
+        const totalC = ls.correctCount || 0;
+        const totalW = ls.wrongCount || 0;
+        const total = totalC + totalW;
+        const acc = total > 0 ? Math.round((totalC / total) * 100) + '%' : '-';
+        const badges = Object.keys(ls.clearedTowns || {}).length;
+        const lastLogin = d.lastLoginAt && d.lastLoginAt.toDate
+          ? d.lastLoginAt.toDate().toLocaleString('zh-TW')
+          : '-';
+
+        const row = {
+          name: d.displayName || '未命名',
+          email: d.email || '-',
+          loginCount: d.loginCount || 0,
+          t1: t('town1'), t2: t('town2'), t3: t('town3'), t4: t('town4'), t5: t('town5'),
+          acc, badges: `${badges}/5`, lastLogin
+        };
+        cachedRows.push(row);
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="p-3 font-bold text-slate-900 whitespace-nowrap">${row.name}</td>
+          <td class="p-3 text-slate-500 whitespace-nowrap">${row.email}</td>
+          <td class="p-3 text-center font-bold text-indigo-700">${row.loginCount}</td>
+          <td class="p-3 text-center">${row.t1}</td>
+          <td class="p-3 text-center">${row.t2}</td>
+          <td class="p-3 text-center">${row.t3}</td>
+          <td class="p-3 text-center">${row.t4}</td>
+          <td class="p-3 text-center">${row.t5}</td>
+          <td class="p-3 text-center font-black text-emerald-700">${row.acc}</td>
+          <td class="p-3 text-center font-bold text-amber-600">${row.badges}</td>
+          <td class="p-3 text-xs text-slate-500 whitespace-nowrap">${row.lastLogin}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('status-msg').textContent = `✅ 共讀取到 ${cachedRows.length} 位學生的學習數據。`;
+    }
+
+    function exportCSV() {
+      const header = ['姓名', '信箱', '登入次數', '3-1(對/錯)', '3-2(對/錯)', '4-1(對/錯)', '4-2(對/錯)', '4-3(對/錯)', '總正確率', '徽章數', '最後登入'];
+      const lines = [header.join(',')];
+      cachedRows.forEach(r => {
+        lines.push([r.name, r.email, r.loginCount, r.t1, r.t2, r.t3, r.t4, r.t5, r.acc, r.badges, `"${r.lastLogin}"`].join(','));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `社會冒險王_學生學習數據.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
