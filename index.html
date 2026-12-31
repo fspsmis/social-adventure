@@ -659,13 +659,14 @@
         <!-- 多功能主選單彈窗 -->
         <div id="map-modal" class="hidden absolute inset-0 bg-slate-900/75 backdrop-blur-sm z-30 flex items-center justify-center p-3 sm:p-4 pointer-events-auto">
           <div class="glass-panel w-full max-w-2xl p-4 flex flex-col h-[88%] max-h-[540px]">
-            <div class="grid grid-cols-7 gap-1 border-b border-slate-200 pb-2.5 mb-3">
+            <div class="grid grid-cols-8 gap-1 border-b border-slate-200 pb-2.5 mb-3">
               <button id="menu-tab-party" onclick="switchMenuTab('party')" class="modern-btn py-2 px-1 text-[11px] sm:text-xs font-black bg-indigo-600 text-white">👥 隊伍</button>
               <button id="menu-tab-pokedex" onclick="switchMenuTab('pokedex')" class="modern-btn py-2 px-1 text-[11px] sm:text-xs font-black bg-slate-100 text-slate-700">📖 圖鑑</button>
               <button id="menu-tab-bag" onclick="switchMenuTab('bag')" class="modern-btn py-2 px-1 text-[11px] sm:text-xs font-black bg-slate-100 text-slate-700">🎒 道具</button>
               <button id="menu-tab-travel" onclick="switchMenuTab('travel')" class="modern-btn py-2 px-1 text-[11px] sm:text-xs font-black bg-slate-100 text-slate-700">🗺️ 傳送</button>
               <button id="menu-tab-badges" onclick="switchMenuTab('badges')" class="modern-btn py-2 px-1 text-[11px] sm:text-xs font-black bg-slate-100 text-slate-700">🏅 徽章</button>
               <button id="menu-tab-save" onclick="switchMenuTab('save')" class="modern-btn py-2 px-1 text-[11px] sm:text-xs font-black bg-slate-100 text-slate-700">💾 存檔</button>
+<button id="menu-tab-pvp" onclick="switchMenuTab('pvp')" class="modern-btn py-2 px-1 text-[11px] sm:text-xs font-black bg-slate-100 text-slate-700">⚔️ 對戰</button>
               <button id="menu-tab-close" onclick="closeMainMenu()" class="modern-btn py-2 px-1 text-[11px] sm:text-xs font-black bg-rose-100 text-rose-800 hover:bg-rose-200">✖ 關閉</button>
             </div>
             <div id="menu-tab-content" class="flex-1 overflow-y-auto pr-1"></div>
@@ -894,6 +895,68 @@
           </div>
         </div>
       </div>
+<!-- 連線對戰 (PvP) 專用視窗 -->
+<div id="pvp-battle-overlay" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex flex-col justify-between p-3 sm:p-5 text-white overflow-y-auto">
+  <!-- 頂部：房號、規則與倒數 -->
+  <div class="flex flex-wrap justify-between items-center gap-2 bg-slate-900/90 border border-white/15 px-4 py-2.5 rounded-2xl">
+    <div class="flex items-center gap-2">
+      <span id="pvp-room-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs">房號 ----</span>
+      <span id="pvp-rule-badge" class="text-xs font-bold text-sky-300">Lv.20 • 3v3</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <span id="pvp-timer-badge" class="px-3 py-1 rounded-full bg-rose-500 font-black text-xs">⏱️ 15s</span>
+      <button onclick="leavePvpBattle()" class="modern-btn px-3 py-1 bg-slate-700 hover:bg-slate-600 text-white text-xs font-black">離開對戰</button>
+    </div>
+  </div>
+
+  <!-- 中央：雙方精靈血條與狀態 -->
+  <div class="grid grid-cols-2 gap-3 sm:gap-6 max-w-4xl w-full mx-auto my-3">
+    <div class="glass-panel p-3.5 text-slate-900 border-2 border-sky-400">
+      <div class="flex justify-between items-center">
+        <span id="pvp-my-player-name" class="text-xs font-black text-sky-700">我方</span>
+        <span id="pvp-my-remain" class="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">剩餘 3 隻</span>
+      </div>
+      <div class="flex items-center gap-2 mt-1.5">
+        <span id="pvp-my-emoji" class="text-3xl">✏️</span>
+        <div class="flex-1 min-w-0">
+          <div id="pvp-my-name" class="font-black text-sm truncate">削鉛筆機獸 Lv.20</div>
+          <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden mt-1">
+            <div id="pvp-my-hp-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width:100%"></div>
+          </div>
+          <div id="pvp-my-hp-text" class="text-[11px] font-bold text-slate-600 mt-0.5">HP 100/100</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-panel p-3.5 text-slate-900 border-2 border-rose-400">
+      <div class="flex justify-between items-center">
+        <span id="pvp-opp-player-name" class="text-xs font-black text-rose-700">對手</span>
+        <span id="pvp-opp-remain" class="text-[10px] font-bold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">剩餘 3 隻</span>
+      </div>
+      <div class="flex items-center gap-2 mt-1.5">
+        <span id="pvp-opp-emoji" class="text-3xl">🔫</span>
+        <div class="flex-1 min-w-0">
+          <div id="pvp-opp-name" class="font-black text-sm truncate">等待加入...</div>
+          <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden mt-1">
+            <div id="pvp-opp-hp-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width:100%"></div>
+          </div>
+          <div id="pvp-opp-hp-text" class="text-[11px] font-bold text-slate-600 mt-0.5">HP --/--</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 戰況訊息 -->
+  <div id="pvp-status-log" class="max-w-4xl w-full mx-auto bg-slate-900/90 border border-indigo-400/40 rounded-2xl p-3 text-center text-xs sm:text-sm font-bold text-amber-200 mb-2">
+    正在等待對手輸入房號加入...
+  </div>
+
+  <!-- 下方：同步答題搶攻區 -->
+  <div id="pvp-quiz-panel" class="hidden max-w-4xl w-full mx-auto glass-panel p-4 text-slate-900">
+    <div id="pvp-q-text" class="font-black text-sm sm:text-base mb-3 bg-indigo-50 p-3 rounded-xl border border-indigo-100">題目載入中...</div>
+    <div id="pvp-q-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+  </div>
+</div>
 
       <!-- 隱藏的 .json 存檔檔案選擇器 -->
       <input id="import-save-input" type="file" accept=".json,application/json" class="hidden" onchange="handleImportSaveFile(event)" />
@@ -5767,7 +5830,7 @@ if (rivalCooldown > 0) rivalCooldown -= dt;
     const OVERWRITE_PASSWORD = '1234';
     const SAVE_SLOT_COUNT = 7;
     const MAX_MONEY = 999999;
-    const MENU_TABS_ORDER = ['party', 'pokedex', 'bag', 'travel', 'badges', 'save', 'close'];
+    const MENU_TABS_ORDER = ['party', 'pokedex', 'bag', 'travel', 'badges', 'save', 'pvp', 'close'];
 
     function addMoney(amount) {
       gameState.money = Math.max(0, Math.min(MAX_MONEY, (gameState.money || 0) + amount));
@@ -5810,7 +5873,7 @@ if (rivalCooldown > 0) rivalCooldown -= dt;
     }
 
     function renderMainMenuTab() {
-      const tabs = ['party', 'pokedex', 'bag', 'travel', 'badges', 'save', 'close'];
+      const tabs = ['party', 'pokedex', 'bag', 'travel', 'badges', 'save', 'pvp', 'close'];
       tabs.forEach(t => {
         const btn = document.getElementById(`menu-tab-${t}`);
         if (!btn) return;
@@ -6142,7 +6205,54 @@ if (rivalCooldown > 0) rivalCooldown -= dt;
             </div>
           </div>
         `;
-      } else if (tab === 'save') {
+      } else if (tab === 'pvp') {
+        const myCount = gameState.party.length;
+        container.innerHTML = `
+          <div class="bg-indigo-50 border border-indigo-200 p-3 rounded-xl mb-3 text-xs font-bold text-indigo-950">
+            <div class="font-black text-sm mb-1">⚔️ 4 碼房號即時連線對戰（同步答題搶攻制）</div>
+            <div class="text-[11px] text-indigo-800">雙方會看到同一道社會科題目（限時 15 秒）：答對快的人先攻，一對一錯則答對者攻擊！</div>
+          </div>
+
+          <!-- 建立房間（房主設定區） -->
+          <div class="bg-white border-2 border-amber-300 rounded-2xl p-3.5 mb-3 space-y-2.5">
+            <div class="font-black text-xs text-amber-900">🏠 建立新對戰房間（房主設定規則）</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-bold">
+              <label class="flex flex-col gap-1">
+                <span class="text-slate-600">等級平衡模式：</span>
+                <select id="pvp-level-mode" class="border-2 border-slate-300 rounded-xl px-2.5 py-2 font-black text-slate-900 bg-slate-50">
+                  <option value="equal20">⚖️ 統一拉平為 Lv.20（公平競技）</option>
+                  <option value="original">🔥 原隊伍等級參加（保留練等成果）</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-slate-600">限制出戰隻數上限（目前持有 ${myCount} 隻）：</span>
+                <select id="pvp-team-size" class="border-2 border-slate-300 rounded-xl px-2.5 py-2 font-black text-slate-900 bg-slate-50">
+                  <option value="1">1 隻（快節奏單挑）</option>
+                  <option value="2">2 隻</option>
+                  <option value="3" selected>3 隻（推薦）</option>
+                  <option value="4">4 隻</option>
+                  <option value="5">5 隻</option>
+                  <option value="6">6 隻（全面對決）</option>
+                </select>
+              </label>
+            </div>
+            <button onclick="createPvpRoom()" class="modern-btn w-full py-2.5 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-black text-sm shadow">
+              ➕ 建立 4 碼房號並等待對手
+            </button>
+          </div>
+
+          <!-- 加入房間 -->
+          <div class="bg-white border-2 border-sky-300 rounded-2xl p-3.5 space-y-2.5">
+            <div class="font-black text-xs text-sky-900">🔑 輸入對手給的 4 碼房號加入對戰</div>
+            <div class="flex gap-2">
+              <input id="pvp-join-code" type="text" maxlength="4" inputmode="numeric" placeholder="例如：3914"
+                class="flex-1 text-center text-lg font-black tracking-widest border-2 border-sky-300 rounded-xl px-3 py-2 focus:outline-none focus:border-sky-600" />
+              <button onclick="joinPvpRoom()" class="modern-btn px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-black text-sm shrink-0">
+                加入房間
+              </button>
+            </div>
+          </div>
+        `;} else if (tab === 'save') {
         const slots = readAllSaveSlots();
         const activeText = gameState.activeSaveSlot !== null
           ? `目前正在遊玩：【記錄檔 ${gameState.activeSaveSlot + 1}】（已開啟 Google 雲端同步存檔）`
@@ -8194,6 +8304,264 @@ gameState.pcBox = Array.isArray(data.pcBox) ? data.pcBox.map(m => Object.assign(
       } catch (e) {}
 
       window.location.reload();
+    }
+/* ==========================================================================
+       9. 4 碼房號 Firebase 連線對戰 (PvP) 系統
+       ========================================================================== */
+    let pvpState = { roomCode: null, role: null, unsub: null, timer: null, lastTurnResolved: 0, answeredTurn: 0 };
+
+    function buildPvpTeam(levelMode, teamSize) {
+      const limit = Math.max(1, Math.min(6, parseInt(teamSize, 10) || 3));
+      const slice = (gameState.party || []).slice(0, limit);
+      return slice.map(m => {
+        if (levelMode === 'equal20') {
+          return createMon(m.speciesKey || 'grass', 20);
+        }
+        return Object.assign(createMon(m.speciesKey || 'grass', m.level || 5), {
+          hp: m.maxHp, maxHp: m.maxHp, atk: m.atk, def: m.def, name: m.name, emoji: m.emoji, type: m.type
+        });
+      });
+    }
+
+    function pickPvpQuestion() {
+      const townIds = ['town1', 'town2', 'town3', 'town4', 'town5'];
+      const tId = townIds[Math.floor(Math.random() * townIds.length)];
+      const pool = (QUESTIONS_BY_TOWN[tId] || QUESTIONS_BY_TOWN.town1).filter(q => !q.qType || q.qType === 'single' || q.qType === 'tf');
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    async function createPvpRoom() {
+      if (!window.currentSchoolUid) { alert('請先登入學校 Google 帳號！'); return; }
+      if (!gameState.party || gameState.party.length === 0) { alert('請先進入遊戲獲得至少 1 隻夥伴！'); return; }
+
+      const levelMode = document.getElementById('pvp-level-mode').value;
+      const teamSize = parseInt(document.getElementById('pvp-team-size').value, 10);
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const myTeam = buildPvpTeam(levelMode, teamSize);
+
+      const roomData = {
+        code,
+        status: 'waiting',
+        rules: { levelMode, teamSize },
+        turn: 1,
+        question: pickPvpQuestion(),
+        turnStartAt: Date.now(),
+        lastLog: `房間 ${code} 已建立！請把房號告訴對手，等待加入中...`,
+        host: {
+          uid: window.currentSchoolUid,
+          name: (auth.currentUser && auth.currentUser.displayName) || '房主',
+          team: myTeam, activeIdx: 0, answer: null, answerTime: null
+        },
+        guest: null,
+        winner: null
+      };
+
+      await db.collection('pvp_rooms').doc(code).set(roomData);
+      closeMainMenu();
+      enterPvpRoom(code, 'host');
+    }
+
+    async function joinPvpRoom() {
+      if (!window.currentSchoolUid) { alert('請先登入學校 Google 帳號！'); return; }
+      if (!gameState.party || gameState.party.length === 0) { alert('請先進入遊戲獲得至少 1 隻夥伴！'); return; }
+
+      const code = (document.getElementById('pvp-join-code').value || '').trim();
+      if (!/^\d{4}$/.test(code)) { alert('請輸入正確的 4 位數字房號！'); return; }
+
+      const ref = db.collection('pvp_rooms').doc(code);
+      const snap = await ref.get();
+      if (!snap.exists) { alert('找不到這個房號，請確認是否輸入正確！'); return; }
+      const data = snap.data();
+      if (data.status !== 'waiting') { alert('這個房間已經開始對戰或已結束囉！'); return; }
+      if (data.host && data.host.uid === window.currentSchoolUid) { alert('不能加入自己開的房間喔！'); return; }
+
+      const myTeam = buildPvpTeam(data.rules.levelMode, data.rules.teamSize);
+      await ref.update({
+        status: 'playing',
+        turnStartAt: Date.now(),
+        lastLog: '對手已加入！第 1 回合同步搶答開始！',
+        guest: {
+          uid: window.currentSchoolUid,
+          name: (auth.currentUser && auth.currentUser.displayName) || '挑戰者',
+          team: myTeam, activeIdx: 0, answer: null, answerTime: null
+        }
+      });
+      closeMainMenu();
+      enterPvpRoom(code, 'guest');
+    }
+
+    function enterPvpRoom(code, role) {
+      pvpState = { roomCode: code, role, unsub: null, timer: null, lastTurnResolved: 0, answeredTurn: 0 };
+      document.getElementById('pvp-battle-overlay').classList.remove('hidden');
+      document.getElementById('pvp-room-badge').textContent = `房號 ${code}`;
+
+      pvpState.unsub = db.collection('pvp_rooms').doc(code).onSnapshot(snap => {
+        if (!snap.exists) return;
+        const d = snap.data();
+        renderPvpState(d);
+      });
+    }
+
+    function renderPvpState(d) {
+      const isHost = pvpState.role === 'host';
+      const me = isHost ? d.host : d.guest;
+      const opp = isHost ? d.guest : d.host;
+
+      const modeLabel = d.rules.levelMode === 'equal20' ? '統一 Lv.20' : '原隊伍等級';
+      document.getElementById('pvp-rule-badge').textContent = `${modeLabel} • 最多 ${d.rules.teamSize} 隻`;
+      document.getElementById('pvp-status-log').textContent = d.lastLog || '';
+
+      if (me) {
+        const m = me.team[me.activeIdx] || me.team[0];
+        const alive = me.team.filter(x => x.hp > 0).length;
+        document.getElementById('pvp-my-player-name').textContent = me.name;
+        document.getElementById('pvp-my-remain').textContent = `剩餘 ${alive} 隻`;
+        document.getElementById('pvp-my-emoji').textContent = m.emoji;
+        document.getElementById('pvp-my-name').textContent = `${m.name} Lv.${m.level}`;
+        const pct = Math.max(0, Math.round((m.hp / m.maxHp) * 100));
+        document.getElementById('pvp-my-hp-bar').style.width = `${pct}%`;
+        document.getElementById('pvp-my-hp-text').textContent = `HP ${m.hp}/${m.maxHp}`;
+      }
+
+      if (opp) {
+        const o = opp.team[opp.activeIdx] || opp.team[0];
+        const alive = opp.team.filter(x => x.hp > 0).length;
+        document.getElementById('pvp-opp-player-name').textContent = opp.name;
+        document.getElementById('pvp-opp-remain').textContent = `剩餘 ${alive} 隻`;
+        document.getElementById('pvp-opp-emoji').textContent = o.emoji;
+        document.getElementById('pvp-opp-name').textContent = `${o.name} Lv.${o.level}`;
+        const pct = Math.max(0, Math.round((o.hp / o.maxHp) * 100));
+        document.getElementById('pvp-opp-hp-bar').style.width = `${pct}%`;
+        document.getElementById('pvp-opp-hp-text').textContent = `HP ${o.hp}/${o.maxHp}`;
+      }
+
+      const quizPanel = document.getElementById('pvp-quiz-panel');
+      if (d.status === 'finished') {
+        quizPanel.classList.add('hidden');
+        if (pvpState.timer) clearInterval(pvpState.timer);
+        const iWon = d.winner === pvpState.role;
+        const reward = iWon ? 80 : 40;
+        if (pvpState.lastTurnResolved !== -1) {
+          pvpState.lastTurnResolved = -1;
+          addMoney(reward);
+          saveCurrentGame(true);
+          sfx[iWon ? 'levelUp' : 'wrong']();
+          document.getElementById('pvp-status-log').textContent = `${iWon ? '🏆 恭喜獲勝！' : '💪 惜敗！'}獲得獎勵金幣 💰+${reward}！（點右上角離開對戰）`;
+        }
+        return;
+      }
+
+      if (d.status !== 'playing') {
+        quizPanel.classList.add('hidden');
+        return;
+      }
+
+      // 顯示本回合題目
+      quizPanel.classList.remove('hidden');
+      const q = d.question;
+      document.getElementById('pvp-q-text').textContent = `第 ${d.turn} 回合：${q.question}`;
+      const optBox = document.getElementById('pvp-q-options');
+      const alreadyAnswered = pvpState.answeredTurn === d.turn;
+      if (!alreadyAnswered) {
+        optBox.innerHTML = '';
+        q.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'modern-btn p-2.5 text-left bg-white hover:bg-indigo-50 border-2 border-slate-200 text-xs sm:text-sm font-bold text-slate-800';
+          btn.textContent = `${['A', 'B', 'C', 'D'][idx] || idx + 1}. ${opt}`;
+          btn.onclick = () => submitPvpAnswer(d.turn, idx);
+          optBox.appendChild(btn);
+        });
+      }
+
+      // 15 秒倒數計時器（時間到自動視為棄權，防卡死）
+      if (pvpState.timer) clearInterval(pvpState.timer);
+      pvpState.timer = setInterval(() => {
+        const left = Math.max(0, 15 - Math.floor((Date.now() - d.turnStartAt) / 1000));
+        document.getElementById('pvp-timer-badge').textContent = `⏱️ ${left}s`;
+        if (left === 0 && pvpState.role === 'host' && pvpState.lastTurnResolved !== d.turn) {
+          resolvePvpTurn(d);
+        }
+      }, 400);
+
+      // 若雙方都作答了，由房主統一結算本回合（確保傷害一致、不重複扣寫入）
+      if (pvpState.role === 'host' && d.host.answer !== null && d.guest.answer !== null && pvpState.lastTurnResolved !== d.turn) {
+        resolvePvpTurn(d);
+      }
+    }
+
+    async function submitPvpAnswer(turn, choiceIdx) {
+      if (pvpState.answeredTurn === turn) return;
+      pvpState.answeredTurn = turn;
+      sfx.click();
+      document.querySelectorAll('#pvp-q-options button').forEach(b => b.disabled = true);
+      const field = pvpState.role === 'host' ? 'host' : 'guest';
+      await db.collection('pvp_rooms').doc(pvpState.roomCode).update({
+        [`${field}.answer`]: choiceIdx,
+        [`${field}.answerTime`]: Date.now()
+      });
+    }
+
+    async function resolvePvpTurn(d) {
+      pvpState.lastTurnResolved = d.turn;
+      const ans = d.question.answer;
+      const hOk = d.host.answer === ans;
+      const gOk = d.guest.answer === ans;
+      const h = JSON.parse(JSON.stringify(d.host));
+      const g = JSON.parse(JSON.stringify(d.guest));
+      const hMon = h.team[h.activeIdx];
+      const gMon = g.team[g.activeIdx];
+
+      const calcDmg = (atkMon, defMon, speedBonus = 1) =>
+        Math.max(8, Math.round((22 + atkMon.atk * 1.1 - defMon.def * 0.45) * speedBonus));
+
+      let log = '';
+      if (hOk && gOk) {
+        const hFaster = (h.answerTime || Infinity) <= (g.answerTime || Infinity);
+        if (hFaster) {
+          const d1 = calcDmg(hMon, gMon, 1.2); gMon.hp = Math.max(0, gMon.hp - d1);
+          const d2 = gMon.hp > 0 ? calcDmg(gMon, hMon, 0.9) : 0; hMon.hp = Math.max(0, hMon.hp - d2);
+          log = `⚡ 雙方都答對！${h.name} 較快搶攻造成 ${d1} 傷害${d2 ? `，${g.name} 反擊造成 ${d2} 傷害` : ''}！`;
+        } else {
+          const d1 = calcDmg(gMon, hMon, 1.2); hMon.hp = Math.max(0, hMon.hp - d1);
+          const d2 = hMon.hp > 0 ? calcDmg(hMon, gMon, 0.9) : 0; gMon.hp = Math.max(0, gMon.hp - d2);
+          log = `⚡ 雙方都答對！${g.name} 較快搶攻造成 ${d1} 傷害${d2 ? `，${h.name} 反擊造成 ${d2} 傷害` : ''}！`;
+        }
+      } else if (hOk) {
+        const dmg = calcDmg(hMon, gMon, 1.15); gMon.hp = Math.max(0, gMon.hp - dmg);
+        log = `✅ ${h.name} 答對發動攻擊，造成 ${dmg} 點傷害！`;
+      } else if (gOk) {
+        const dmg = calcDmg(gMon, hMon, 1.15); hMon.hp = Math.max(0, hMon.hp - dmg);
+        log = `✅ ${g.name} 答對發動攻擊，造成 ${dmg} 點傷害！`;
+      } else {
+        log = `❌ 雙方都沒答對（或逾時），本回合無人受傷！`;
+      }
+
+      // 檢查是否需要換下一隻
+      if (hMon.hp <= 0 && h.activeIdx + 1 < h.team.length) h.activeIdx++;
+      if (gMon.hp <= 0 && g.activeIdx + 1 < g.team.length) g.activeIdx++;
+
+      const hAlive = h.team.some(x => x.hp > 0);
+      const gAlive = g.team.some(x => x.hp > 0);
+      h.answer = null; h.answerTime = null;
+      g.answer = null; g.answerTime = null;
+
+      const updateObj = { host: h, guest: g, lastLog: log };
+      if (!hAlive || !gAlive) {
+        updateObj.status = 'finished';
+        updateObj.winner = hAlive ? 'host' : 'guest';
+      } else {
+        updateObj.turn = d.turn + 1;
+        updateObj.question = pickPvpQuestion();
+        updateObj.turnStartAt = Date.now();
+      }
+      await db.collection('pvp_rooms').doc(d.code).update(updateObj);
+    }
+
+    function leavePvpBattle() {
+      if (pvpState.unsub) pvpState.unsub();
+      if (pvpState.timer) clearInterval(pvpState.timer);
+      pvpState = { roomCode: null, role: null, unsub: null, timer: null, lastTurnResolved: 0, answeredTurn: 0 };
+      document.getElementById('pvp-battle-overlay').classList.add('hidden');
     }
     window.onload = () => {
       initThreeJS();
